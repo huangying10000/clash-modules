@@ -1,0 +1,31 @@
+#!name=YouTube 去广告
+#!desc=屏蔽视频、瀑布流、搜索、播放页、短视频及贴片广告，附带自动 PiP、后台播放、自动翻译。原作者 @DivineEngine、@app2smile、@Maasea、@VirgilClyne，由 ddgksf2013/Rewrite 的 YoutubeAds.conf（Quantumult X，2025-03-09）转写为 Clash 模块；响应脚本仍用 Maasea 原版，未改动。不适用于 YouTube Premium。需要 HTTPS 解密。
+
+# ===== 说明 =====
+# 原 QX 说明：若视频广告仍存在，需拦 UDP 443（udp_drop_list=443），
+# 否则 QUIC 流量绕过解密、脚本看不到。下 [Rule] 两行即为此用途：
+# 只拦 googlevideo.com 与 youtubei.googleapis.com 的 UDP，不影响其他网站。
+# 若这两行在模块详情里进了「已跳过」，删掉即可，脚本照常工作，只是 QUIC 不再被拦。
+# 隐藏用法（原说明）：点开 YouTube 视频的瞬间退出 App，即可无 PiP 后台播放，适合只听音频。
+
+[Rule]
+AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
+
+[URL Rewrite]
+# ===== 视频广告请求：去掉 ctier=L 广告标记后重定向 =====
+(^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 302
+
+[Map Local]
+# ===== 原 reject-200 的等价写法：不发请求，直接回空的 200 =====
+^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad data-type=text data="" status-code=200
+^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads data-type=text data="" status-code=200
+^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) data-type=text data="" status-code=200
+^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext data-type=text data="" status-code=200
+
+[Script]
+# ===== 视频 PiP | 后台播放 | 瀑布流 | 搜索页 | 播放页 | 短视频 | 贴片广告 =====
+YouTube去广告 = type=http-response, pattern=^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch), requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/refs/heads/master/Script/Youtube/youtube.response.js
+
+[MITM]
+hostname = %APPEND% -redirector*.googlevideo.com, *.googlevideo.com, www.youtube.com, s.youtube.com, youtubei.googleapis.com
